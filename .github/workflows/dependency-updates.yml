@@ -86,6 +86,10 @@ jobs:
 
       - name: Run dependency update script
         id: update
+        env:
+          # authenticated GitHub API requests are not subject to the low
+          # per-IP limit that the shared hosted runners exhaust
+          GH_TOKEN: ${{ github.token }}
         run: ./${{ matrix.script }}
 
       - name: Check for updated files
@@ -206,7 +210,9 @@ jobs:
               -H "${AUTH_HEADER}" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/${{ github.repository }}/pulls?state=open&per_page=100&page=${page}")
-            open_prs=$(jq -cn --argjson acc "${open_prs}" --argjson page_prs "${page_prs}" '$acc + $page_prs')
+            # pass the data via stdin, the PR list exceeds the size limit
+            # for a single command line argument (128 KiB) quite easily
+            open_prs=$(jq -cs 'add' <<<"${open_prs}${page_prs}")
             page_count=$(echo "${page_prs}" | jq 'length')
             if [[ "${page_count}" -lt 100 ]]; then
               break

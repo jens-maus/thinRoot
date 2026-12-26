@@ -31,6 +31,7 @@ function resolve_latest_github_stable_release_tag() {
   local tag
 
   tag=$(python3 - "${owner}" "${repo}" "${tag_filter_pattern}" <<'PY'
+import os
 import re
 import sys
 import urllib.request
@@ -48,13 +49,18 @@ headers = {
     "Accept-Language": "en-US,en;q=0.5",
     "User-Agent": "thinRoot-dependency-updater",
 }
+# only used for API requests, not for the release page fallback below
+api_headers = dict(headers)
+token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+if token:
+    api_headers["Authorization"] = f"Bearer {token}"
 
 try:
     page = 1
     while True:
         request = urllib.request.Request(
             f"{api_url}?per_page=100&page={page}",
-            headers=headers,
+            headers=api_headers,
         )
         with urllib.request.urlopen(request) as response:
             releases = json.load(response)
